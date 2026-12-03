@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Digital Filter Designer — Yousef Fayad</title>
+  <meta name="description" content="Interactive figures for the DFT: see a signal and its spectrum, draw a filter on the spectrum, and compare an ideal frequency mask with a real windowed-sinc FIR filter.">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<div class="page">
+
+<header class="masthead">
+  <nav class="crumb" aria-label="Page">
+    <a href="https://sef1002.github.io/fs/">Fourier series visualizer</a>
+    <a href="Signal%20Filter.pdf">Original notes (PDF)</a>
+    <a href="#notes">Read the notes</a>
+    <span class="here">Figures 1–3</span>
+  </nav>
+  <h1>Digital Filter Designer</h1>
+  <p class="dek">A filter keeps some frequencies and throws the rest away. Draw it on the spectrum, watch the signal change, then see why a real filter can never be as sharp as the one you drew.</p>
+  <p class="byline">Yousef Fayad · Discrete Fourier Transform and digital filtering</p>
+  <ul class="legend" aria-label="Colour key">
+    <li><i class="l-in"></i>signal, as measured</li>
+    <li><i class="l-out"></i>after filtering</li>
+    <li><i class="l-mask"></i>the filter H</li>
+    <li><i class="l-cut"></i>removed frequencies</li>
+  </ul>
+</header>
+
+<div class="toolbar" role="group" aria-label="Signal and filter controls">
+  <div class="tb-row">
+    <div class="grp"><span class="name">Signal</span>
+      <fieldset class="seg" aria-label="Signal type"><input type="radio" name="sig" id="sig-sine" value="sine"><label for="sig-sine">Sine</label><input type="radio" name="sig" id="sig-square" value="square" checked><label for="sig-square">Square</label><input type="radio" name="sig" id="sig-saw" value="saw"><label for="sig-saw">Sawtooth</label><input type="radio" name="sig" id="sig-two" value="two"><label for="sig-two">Two tones</label></fieldset>
+    </div>
+    <label class="ctl"><span class="name">Frequency</span><input type="range" id="f0" min="1" max="40" step="0.5" value="5"><output id="f0Out" for="f0"></output></label>
+    <label class="ctl" id="f1Wrap" hidden><span class="name">Second tone</span><input type="range" id="f1" min="5" max="80" step="0.5" value="30"><output id="f1Out" for="f1"></output></label>
+    <label class="toggle"><input type="checkbox" id="noise"><span>Add noise</span></label>
+  </div>
+  <div class="tb-row">
+    <div class="grp"><span class="name">Filter</span>
+      <fieldset class="seg" aria-label="Filter type"><input type="radio" name="ftype" id="ft-lp" value="lp" checked><label for="ft-lp">Low-pass</label><input type="radio" name="ftype" id="ft-hp" value="hp"><label for="ft-hp">High-pass</label><input type="radio" name="ftype" id="ft-bp" value="bp"><label for="ft-bp">Band-pass</label></fieldset>
+    </div>
+    <label class="ctl" id="fcWrap"><span class="name">Cutoff</span><input type="range" id="fc" min="1" max="250" step="1" value="20"><output id="fcOut" for="fc"></output></label>
+    <label class="ctl" id="flWrap" hidden><span class="name">Lower edge</span><input type="range" id="fl" min="1" max="249" step="1" value="10"><output id="flOut" for="fl"></output></label>
+    <label class="ctl" id="fhWrap" hidden><span class="name">Upper edge</span><input type="range" id="fh" min="2" max="250" step="1" value="40"><output id="fhOut" for="fh"></output></label>
+    <button class="btn primary" id="play" type="button" aria-pressed="true">Pause</button>
+  </div>
+</div>
+
+<div class="options">
+  <span class="cap">Options</span>
+  <div class="tb-row">
+    <div class="grp"><span class="name">Window</span>
+      <fieldset class="seg" aria-label="Analysis window"><input type="radio" name="win" id="win-rect" value="rect" checked><label for="win-rect">Rectangular</label><input type="radio" name="win" id="win-hann" value="hann"><label for="win-hann">Hann</label></fieldset>
+    </div>
+    <div class="grp"><span class="name">Filter built as</span>
+      <fieldset class="seg" aria-label="Filter implementation"><input type="radio" name="mode" id="mode-ideal" value="ideal" checked><label for="mode-ideal">Ideal mask</label><input type="radio" name="mode" id="mode-fir" value="fir"><label for="mode-fir">Windowed-sinc FIR</label></fieldset>
+    </div>
+    <label class="ctl" id="tapsWrap" hidden><span class="name">Taps M</span><input type="range" id="taps" min="11" max="255" step="2" value="63"><output id="tapsOut" for="taps"></output></label>
+  </div>
+  <div class="tb-row">
+    <div class="grp"><span class="name">Height axis</span>
+      <fieldset class="seg" aria-label="Height axis"><input type="radio" name="scale" id="sc-lin" value="lin" checked><label for="sc-lin">Linear</label><input type="radio" name="scale" id="sc-db" value="db"><label for="sc-db">Decibels</label></fieldset>
+    </div>
+    <div class="grp"><span class="name">Frequency axis</span>
+      <fieldset class="seg" aria-label="Frequency range"><input type="radio" name="zoom" id="z-128" value="128" checked><label for="z-128">0–128 Hz</label><input type="radio" name="zoom" id="z-256" value="256"><label for="z-256">0–256 Hz (Nyquist)</label></fieldset>
+    </div>
+    <label class="ctl"><span class="name">Scroll speed</span><input type="range" id="spd" min="0" max="3" step="0.1" value="1"><output id="spdOut" for="spd"></output></label>
+  </div>
+</div>
+
+<figure class="figure" id="fig1">
+  <canvas id="fTime" class="tall" role="img" aria-label="Time-domain plots of the signal and the filtered signal over one second"></canvas>
+  <figcaption><strong>Figure 1. Time domain.</strong> Top: the <span class="c-in">signal</span> x[n], 512 samples covering one second. Bottom: the <span class="c-out">filtered signal</span> y[n], with the original as a faint ghost. The window slides along an unchanging signal, so nothing flickers. <span class="tip">Space plays or pauses.</span></figcaption>
+</figure>
+
+<figure class="figure" id="fig2">
+  <canvas id="fFreq" class="tall hand" role="img" aria-label="Amplitude spectra of the signal and of the filtered signal, with the filter drawn over the first"></canvas>
+  <figcaption><strong>Figure 2. Frequency domain.</strong> Top: the spectrum of the signal, one stem per DFT bin (1 Hz apart). Stems the filter removes turn <span class="c-cut">red</span>; the <span class="c-mask">amber curve</span> is H (read it on the right-hand axis, 0 to 1). Bottom: what is left, Y = H·X. <span class="tip">Drag the amber handles to move the cutoffs.</span></figcaption>
+</figure>
+
+<div class="readout">
+  <div class="stat"><div class="k">Sample rate</div><div class="v" id="rFs">512 Hz</div><div class="s" id="rN">N = 512 samples · 1 s</div></div>
+  <div class="stat"><div class="k">Resolution Δf</div><div class="v" id="rDf">1 Hz</div><div class="s">f<sub>s</sub> / N</div></div>
+  <div class="stat"><div class="k">Nyquist</div><div class="v" id="rNy">256 Hz</div><div class="s">f<sub>s</sub> / 2</div></div>
+  <div class="stat mask"><div class="k">Passband</div><div class="v" id="rBand">–</div><div class="s" id="rBandS">–</div></div>
+  <div class="stat out"><div class="k">Energy kept</div><div class="v" id="rKeep">–</div><div class="s">Σ|Y|² / Σ|X|²</div></div>
+  <div class="stat out"><div class="k">Peak of y</div><div class="v" id="rPeak">–</div><div class="s" id="rPeakS">–</div></div>
+</div>
+
+<figure class="figure" id="fig3">
+  <div class="fig-grid">
+    <canvas id="fImp" class="r43" role="img" aria-label="Impulse response of the filter, centred on zero"></canvas>
+    <canvas id="fResp" class="r43 hand" role="img" aria-label="Frequency response of the filter"></canvas>
+  </div>
+  <figcaption><strong>Figure 3. The filter itself.</strong> Left: its impulse response h[n], the output you would get from a single click. Right: its frequency response |H(f)|. The ideal mask is a perfect rectangle, so its impulse response is a sinc that rings on forever. In <em>Windowed-sinc FIR</em> mode the <span class="c-out">blue</span> filter is that sinc cut to M taps and tapered; the grey curve is the ideal one for comparison. <span class="tip">Try 15 taps, then 127.</span></figcaption>
+</figure>
+
+<div class="article" id="notes">
+
+  <section>
+    <h2>Two views of one signal</h2>
+    <p>A signal is a value that changes with time. Watching it only in time hides what it is made of: almost every signal is a mixture of simpler sinusoids. The DFT lists how much of each frequency is present, and the two descriptions carry exactly the same information:</p>
+    <div class="disp">\[x[n]\;\longleftrightarrow\;X[k],\qquad X[k]=\sum_{n=0}^{N-1}x[n]\,e^{-j2\pi kn/N}.\]</div>
+    <p>This gives a quick way to read a signal. Smooth waves are mostly low frequencies. Sharp edges need a lot of fast oscillation to build their corners. Noise spreads a little energy over everything. Figure 2 shows these ingredients as stems.</p>
+    <aside class="note"><span class="tag">Reading the plot</span>Heights are amplitudes, \(A_k=2|X[k]|/N\), so a sine of amplitude 1 reads 1. A square wave shows only odd harmonics, falling as \(4/\pi k\).<button class="try" type="button" data-seg='{"sig":"square","ftype":"lp","mode":"ideal","win":"rect","scale":"lin"}' data-set='{"f0":5,"fc":100}' data-check='{"noise":false}'>Square wave, 5 Hz →</button></aside>
+  </section>
+
+  <section>
+    <h2>Sampling, Nyquist and resolution</h2>
+    <p>A computer holds the signal as samples \(x[n]=x(nT_s)\) with \(T_s=1/f_s\). Here \(f_s=512\) Hz and \(N=512\), so the record lasts one second. Two numbers follow from that and nothing else:</p>
+    <div class="disp">\[f_{\text{Nyquist}}=\frac{f_s}{2},\qquad \Delta f=\frac{f_s}{N}.\]</div>
+    <p>The highest frequency that can be told apart is the Nyquist frequency, and a spectrum only runs from 0 up to it. Anything faster folds back to a lower frequency (aliasing). Frequency resolution is \(\Delta f\): more samples over a longer time give finer bins.</p>
+    <aside class="note"><span class="tag">Aliasing</span>A 40 Hz square wave has harmonics at 120, 200, 280 Hz and beyond. The ones above 256 Hz fold back into the picture.<button class="try" type="button" data-seg='{"sig":"square","ftype":"lp","mode":"ideal","win":"rect","zoom":"256","scale":"lin"}' data-set='{"f0":40,"fc":250}' data-check='{"noise":false}'>40 Hz square, full range →</button></aside>
+  </section>
+
+  <section>
+    <h2>Windows and leakage</h2>
+    <p>The DFT only sees a finite stretch of the signal, which is the same as multiplying the signal by a rectangular window. If the signal fits a whole number of cycles in the window, each frequency lands in exactly one bin. If it does not, the abrupt ends smear energy into the neighbouring bins. This is spectral leakage.</p>
+    <div class="disp">\[X[k]=\sum_{n=0}^{N-1}x[n]\,w[n]\,e^{-j2\pi kn/N},\qquad w_{\text{Hann}}[n]=\tfrac12\Bigl(1-\cos\tfrac{2\pi n}{N}\Bigr).\]</div>
+    <p>A Hann window eases the signal in and out. The main peak gets a little wider, but the leakage far from it drops by orders of magnitude. The time plot shows what the DFT actually sees: x[n]·w[n].</p>
+    <aside class="note"><span class="tag">Compare</span>A 5.5 Hz sine does not fit the window. Look at the floor in decibels.<button class="try" type="button" data-seg='{"sig":"sine","ftype":"lp","mode":"ideal","win":"rect","scale":"db","zoom":"128"}' data-set='{"f0":5.5,"fc":100}' data-check='{"noise":false}'>5.5 Hz sine, rectangular →</button><button class="try" type="button" data-seg='{"win":"hann"}'>Same, with Hann →</button></aside>
+  </section>
+
+  <section>
+    <h2>A filter is a mask</h2>
+    <p>If the signal is a list of ingredients, a filter just chooses which ones stay. Multiply the spectrum by a mask H of ones and zeros:</p>
+    <div class="disp">\[Y[k]=H[k]\,X[k],\qquad H_{\text{LP}}[k]=\begin{cases}1,&amp;f_k\le f_c\\0,&amp;f_k&gt;f_c\end{cases}\]</div>
+    <p>A high-pass mask is the reverse, and a band-pass keeps \(f_\ell\le f_k\le f_h\). That is the entire idea behind digital filtering. One detail matters for a real signal: bin \(N-k\) is the mirror image of bin \(k\), so the mask has to be mirrored too, \(H[N-k]=H[k]\). Without that the output turns complex and comes out with the wrong amplitude.</p>
+    <aside class="note"><span class="tag">Try it</span>Drag the amber handle in Figure 2. For band-pass there are two. The bottom panel is Y = H·X.<button class="try" type="button" data-seg='{"sig":"two","ftype":"bp","mode":"ideal","win":"rect","scale":"lin","zoom":"128"}' data-set='{"f0":8,"f1":40,"fl":30,"fh":50}' data-check='{"noise":false}'>Band-pass on a second tone →</button></aside>
+  </section>
+
+  <section>
+    <h2>Putting the signal back together</h2>
+    <p>The inverse DFT adds the surviving frequencies back up:</p>
+    <div class="disp">\[y[n]=\frac1N\sum_{k=0}^{N-1}Y[k]\,e^{j2\pi kn/N}.\]</div>
+    <p>Removing high frequencies rounds off corners, because those are the oscillations that were building them. Removing low frequencies leaves only the fast detail. A sharp cut also makes the output ring near an edge, and the peak of a low-passed square wave settles at about 9% of the jump above its flat top, however many harmonics you keep. This is the Gibbs phenomenon from the Fourier series visualizer.</p>
+    <aside class="note"><span class="tag">Denoising</span>Sine plus noise, low-passed: the noise is broadband, so most of it falls outside the passband.<button class="try" type="button" data-seg='{"sig":"sine","ftype":"lp","mode":"ideal","win":"rect","scale":"lin","zoom":"128"}' data-set='{"f0":5,"fc":12}' data-check='{"noise":true}'>Sine in noise, 12 Hz low-pass →</button></aside>
+  </section>
+
+  <section>
+    <h2>Ideal versus real filters</h2>
+    <p>The ideal mask changes from 1 to 0 in a single bin. That is perfect for building intuition, but it cannot be built. Its impulse response is a sinc,</p>
+    <div class="disp">\[h[n]=\frac{2f_c}{f_s}\,\operatorname{sinc}\!\Bigl(\frac{2f_c\,n}{f_s}\Bigr),\]</div>
+    <p>which is non-zero for all negative and positive n: it starts before the input arrives and never finishes. A real filter has a finite number of taps. The standard recipe is to cut the sinc to M taps, taper it with a window, and delay it by \((M-1)/2\) samples to make it causal. The result is a smooth slope in place of a cliff, and some ripple in the stopband.</p>
+    <p>More taps buy a steeper slope: the 90%-to-10% transition is about \(2f_s/M\) wide (Hann taper), and the stopband sits at least 44 dB down. The price is a longer filter and a longer delay.</p>
+    <aside class="note"><span class="tag">Compare</span>Switch to FIR and watch the ghost in Figure 3. Few taps, wide slope; many taps, nearly the cliff.<button class="try" type="button" data-seg='{"sig":"square","ftype":"lp","mode":"fir","win":"rect","scale":"db","zoom":"128"}' data-set='{"f0":5,"fc":40,"taps":15}' data-check='{"noise":false}'>15 taps →</button><button class="try" type="button" data-set='{"taps":127}'>127 taps →</button></aside>
+  </section>
+
+  <section>
+    <h2>Where this is used</h2>
+    <ul>
+      <li>communications: noise removal and channel shaping,</li>
+      <li>audio: equalisers, crossovers, anti-aliasing,</li>
+      <li>antennas and RF front ends,</li>
+      <li>ECG and other biomedical signals,</li>
+      <li>control systems and sensor data.</li>
+    </ul>
+    <p>The same idea of looking at a system in two representations and acting where it is simpler turns up across engineering and physics.</p>
+  </section>
+
+  <section>
+    <h2>What the page computes</h2>
+    <p>Everything runs in your browser. The spectrum comes from a radix-2 FFT (the same numbers as the DFT sum, but \(O(N\log N)\) instead of \(O(N^2)\)). Noise is one fixed random sequence, so it does not change between redraws. The ideal mask and the FIR filter are both applied as \(Y=HX\) on the full circle, and the FIR response is shown with its delay removed so the plots line up. The unit tests in <code>test/dsp.test.js</code> check the FFT against the DFT sum, Parseval's theorem, amplitudes, the mirrored mask, and the FIR filter's gain and stopband.</p>
+  </section>
+
+</div>
+
+<footer>
+  <p>© <span id="yr">2025</span> Yousef Fayad · <a href="https://github.com/sef1002">GitHub</a></p>
+</footer>
+
+</div>
+<noscript>This page draws its figures with JavaScript. Enable it to use the filter designer.</noscript>
+<script src="dsp.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
